@@ -8,10 +8,11 @@ import sys
 import zipfile
 
 import catalog
+import lexicon
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build"
-FILES = ("Info.json", "WrathLingua.dll", "Voices.json")
+FILES = ("Info.json", "WrathLingua.dll", "Voices.json", "Words.json", "ECDICT-LICENSE.txt")
 
 
 def installed_game():
@@ -45,17 +46,21 @@ def build(game):
     before = fingerprints(game)
     run(sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v")
     catalog.generate(game, OUT)
+    lexicon.make(OUT)
     managed = game / "Wrath_Data/Managed"
     csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     sources = [ROOT / p for p in ("src/Dialogue.cs", "src/Main.cs", "build/Build.cs")]
     common = [csc, "/nologo", "/optimize+", "/codepage:65001", "/reference:" + str(managed / "0Harmony.dll"),
               "/reference:" + str(managed / "Newtonsoft.Json.dll")]
     refs = ["Assembly-CSharp", "Assembly-CSharp-firstpass", "UnityEngine", "UnityEngine.CoreModule",
+            "UnityEngine.InputLegacyModule", "UnityEngine.IMGUIModule", "UnityEngine.UI",
+            "UnityEngine.UIModule", "Unity.TextMeshPro", "UnityEngine.TextRenderingModule",
             "Owlcat.Runtime.Core", "Owlcat.Runtime.UI", "Owlcat.Runtime.UniRx", "UniRx",
             "UnityModManager/UnityModManager", "netstandard", "Owlcat.Runtime.Validation"]
     run(*common, "/target:library", "/out:" + str(OUT / "WrathLingua.dll"),
-        *["/reference:" + str(managed / (name + ".dll")) for name in refs], *sources)
-    run(*common, "/target:exe", "/out:" + str(OUT / "Smoke.exe"), *sources, ROOT / "tests/Smoke.cs")
+        *["/reference:" + str(managed / (name + ".dll")) for name in refs], *sources,
+        ROOT / "src/Study.cs", ROOT / "src/Lookup.cs")
+    run(*common, "/define:SMOKE", "/target:exe", "/out:" + str(OUT / "Smoke.exe"), *sources, ROOT / "tests/Smoke.cs")
     run(OUT / "Smoke.exe", managed, OUT)
     if fingerprints(game) != before:
         raise RuntimeError("Source files changed during the build")

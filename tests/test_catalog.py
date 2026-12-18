@@ -8,9 +8,23 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import catalog as c
+import lexicon
 
 
 class CatalogTests(unittest.TestCase):
+    def test_only_verified_name_omission(self):
+        key = "772005bb-6784-4dd8-aab4-0779f3e992ff"
+        event = "CH0_MeetCamelia_02"
+        rows, _ = c.select([key], {key: "{Name}，早"}, {key: "Morning"},
+                           {key: event}, {event})
+        self.assertIn(key, rows)
+        self.assertFalse(c.select([key], {key: "{Name}，早"}, {key: "Morning"},
+                                  {key: "another"}, {"another"})[0])
+
+    def test_vocabulary(self):
+        words = lexicon.vocab({"a": ["event", "hash", "{n}Ready{/n} {name} {g|City}home{/g}"]})
+        self.assertEqual(words, {"ready", "home"})
+
     def test_exact_pairs(self):
         zh = {"A": "早安", "B": "再见", "C": "闲聊", "D": "无配音"}
         en = {"B": "Bye", "A": "Hello", "C": "Chat", "D": "Silent"}

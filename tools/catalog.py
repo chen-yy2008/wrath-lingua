@@ -125,7 +125,9 @@ def select(keys, zh, en, sound, events):
                 counts["same_text"] += 1
             elif not valid_format(cn) or not valid_format(gb):
                 counts["unsafe_format"] += 1
-            elif cn.lower().count("{name}") != gb.lower().count("{name}"):
+            elif (cn.lower().count("{name}") != gb.lower().count("{name}") and
+                  not (key == "772005bb-6784-4dd8-aab4-0779f3e992ff" and
+                       event == "CH0_MeetCamelia_02" and "{Name}" in cn and "{" not in gb)):
                 counts["name_mismatch"] += 1
             else:
                 rows[key] = [event, digest(cn.encode("utf-8")), gb]
@@ -143,17 +145,22 @@ def generate(game, out):
     raw = [(assets / "Localization" / (name + ".json")).read_bytes()
            for name in ("zhCN", "enGB", "Sound")]
     zh, en, sound = map(strings, raw)
-    packages = list(audio.rglob("*VO*.pck"))
+    packages = list(audio.rglob("*VO*.pck")) + list(audio.rglob("*Narrative.pck"))
     ids = {i for p in packages for i in media_ids(p)}
     events = voice_events(audio / "SoundbanksInfo.xml", ids)
     keys = set(cue_keys(game / "blueprints.zip"))
-    rows, counts = select(keys, zh, en, sound, events)
+    rows, counts = select(keys | sound.keys(), zh, en, sound, events)
+    missing = collections.Counter()
+    for k in keys & sound.keys() - rows.keys():
+        missing["stop" if sound[k] == "StopDialog" else "unverified"] += 1
     if not rows:
         raise ValueError("No confirmed voiced dialog")
     info = dict(version="2.7.0x", packages=len(packages), media_ids=len(ids),
                 cues=len(keys), sound_keys=len(sound), mapped_cues=len(keys & sound.keys()),
                 prologue=sum(value[0].startswith("CH0_") for value in rows.values()),
-                results=counts)
+                dialog_rows=len(keys & rows.keys()), other_rows=len(rows.keys() - keys),
+                banter_rows=sum(r[0].startswith("Banter_") for r in rows.values()),
+                skipped_dialog=dict(missing), results=counts)
     out.mkdir(parents=True, exist_ok=True)
     cache = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     (out / "Voices.json").write_bytes(cache)

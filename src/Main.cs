@@ -41,9 +41,14 @@ namespace WrathLingua
                 var target = AccessTools.DeclaredMethod(typeof(CueVM), "GetCueText", Type.EmptyTypes);
                 if (target == null || target.ReturnType != typeof(string))
                     throw new MissingMethodException("CueVM.GetCueText");
-                new Harmony(entry.Info.Id).Patch(target,
+                var harmony = new Harmony(entry.Info.Id);
+                harmony.Patch(target,
                     postfix: new HarmonyMethod(typeof(Main), "AfterCueText"));
+#if SMOKE
                 entry.OnToggle = (m, enabled) => true;
+#else
+                Study.Install(entry, harmony);
+#endif
                 entry.Logger.Log("Ready: " + lines.Count + " voice entries (zhCN only).");
                 return true;
             }
@@ -70,15 +75,26 @@ namespace WrathLingua
                 string[] row;
                 if (String.IsNullOrEmpty(key) || !lines.TryGetValue(key, out row)) return;
 
-                __result = Dialogue.Append(__result, __instance.BaseText, row,
+                string previous = __result;
+                __result = Dialogue.Append(previous, __instance.BaseText, row,
                     LocalizationManager.SoundPack.GetText(key, false),
                     LocalizationManager.CurrentPack.GetText(key, false), TextTemplateEngine.Process);
+#if !SMOKE
+                if (__result != previous)
+                    Study.Remember(key, previous, __instance.BaseText, __result);
+#endif
             }
             catch (Exception ex)
             {
                 failed = true;
                 mod.Logger.Error("Keeping original lines for this session: " + ex.GetType().Name);
             }
+        }
+        internal static string[] Find(string key)
+        {
+            string[] row;
+            return !failed && mod.Active && !String.IsNullOrEmpty(key) &&
+                lines.TryGetValue(key, out row) ? row : null;
         }
     }
 }
