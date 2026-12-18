@@ -1,0 +1,9 @@
+{
+  "Id": "WrathLingua",
+  "DisplayName": "WrathLingua - Voiced Dialogue",
+  "Author": "WrathLingua",
+  "Version": "0.1.0",
+  "ManagerVersion": "0.34.0",
+  "AssemblyName": "WrathLingua.dll",
+  "EntryMethod": "WrathLingua.Main.Load"
+}

@@ -1,0 +1,19 @@
+# Only source, documentation and synthetic tests belong in this repo.
+*
+!/.gitignore
+!/README.md
+!/WORKLOG.md
+!/CHANGELOG.md
+!/docs/
+!/docs/*.md
+!/src/
+!/src/*.cs
+!/src/Info.json
+!/tests/
+!/tests/*.cs
+!/tests/*.py
+!/tools/
+!/tools/*.ps1
+!/tools/*.py
+!/build.cmd
+!/build.ps1
