@@ -7,7 +7,6 @@ using Kingmaker.Localization;
 using Kingmaker.Localization.Shared;
 using Kingmaker.TextTools;
 using Kingmaker.UI.MVVM._VM.Dialog.Dialog;
-using Newtonsoft.Json;
 using UnityModManagerNet;
 
 namespace WrathLingua
@@ -31,11 +30,7 @@ namespace WrathLingua
                 Dialogue.CheckFile(Path.Combine(languages, "zhCN.json"), Build.Chinese);
                 Dialogue.CheckFile(Path.Combine(languages, "enGB.json"), Build.English);
                 Dialogue.CheckFile(Path.Combine(languages, "Sound.json"), Build.Sound);
-                var bytes = File.ReadAllBytes(Path.Combine(entry.Path, "Voices.json"));
-                if (Dialogue.Hash(bytes) != Build.Voices)
-                    throw new InvalidDataException("Changed Voices.json");
-                lines = JsonConvert.DeserializeObject<Dictionary<string, string[]>>(
-                    System.Text.Encoding.UTF8.GetString(bytes));
+                lines = LocalIndex.Load(languages);
                 if (lines == null || lines.Count == 0) throw new InvalidDataException("Empty index");
 
                 var target = AccessTools.DeclaredMethod(typeof(CueVM), "GetCueText", Type.EmptyTypes);
@@ -49,7 +44,7 @@ namespace WrathLingua
 #else
                 Study.Install(entry, harmony);
 #endif
-                entry.Logger.Log("Ready: " + lines.Count + " voice entries (zhCN only).");
+                entry.Logger.Log("Ready: " + lines.Count + " local pairs (zhCN only).");
                 return true;
             }
             catch (Exception ex)
@@ -76,12 +71,16 @@ namespace WrathLingua
                 if (String.IsNullOrEmpty(key) || !lines.TryGetValue(key, out row)) return;
 
                 string previous = __result;
+                string sound = row[0] == null ? null : LocalizationManager.SoundPack.GetText(key, false);
+#if SMOKE
+                if (row[0] == null) return;
+#endif
                 __result = Dialogue.Append(previous, __instance.BaseText, row,
-                    LocalizationManager.SoundPack.GetText(key, false),
+                    sound,
                     LocalizationManager.CurrentPack.GetText(key, false), TextTemplateEngine.Process);
 #if !SMOKE
                 if (__result != previous)
-                    Study.Remember(key, previous, __instance.BaseText, __result);
+                    __result = Study.Remember(key, previous, __instance.BaseText, __result, row[0]!=null);
 #endif
             }
             catch (Exception ex)

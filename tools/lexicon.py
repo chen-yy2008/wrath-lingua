@@ -18,13 +18,13 @@ def vocab(rows):
     return result
 
 
-def make(out):
+def make(out, rows):
     data, license_file = out / "dict/ecdict.csv", out / "dict/LICENSE"
     if not data.exists() or not license_file.exists():
         raise FileNotFoundError("Run python tools/fetch_dictionary.py once before the offline build")
     if digest(data.read_bytes()) != CSV_SHA or digest(license_file.read_bytes()) != LICENSE_SHA:
         raise ValueError("Check the ECDICT revision before using it")
-    words = vocab(json.loads((out / "Voices.json").read_bytes()))
+    words = vocab(rows)
     definitions, forms = {}, {}
     with data.open(encoding="utf-8-sig", newline="") as stream:
         for fields in csv.reader(stream):
@@ -52,7 +52,3 @@ def make(out):
     print("Dictionary entries", len(selected), "of", len(words), "distinct tokens")
     (out / "Words.json").write_text(json.dumps(selected, ensure_ascii=False, sort_keys=True), encoding="utf8")
     shutil.copyfile(license_file, out / "ECDICT-LICENSE.txt")
-
-
-if __name__ == "__main__":
-    make(Path("build"))

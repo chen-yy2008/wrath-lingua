@@ -14,7 +14,13 @@
 - DialogCueView.BindViewImplementation 读取 CueVM.CueText。CueVM.GetCueText 在几个分支中重新读取 CurrentCue.DisplayText，其他分支使用 m_Text。决定只在该方法返回后附加英文，保留原有说话人、检定、提示和中文处理。不会替换全局语言包、改动语音或写入蓝图。
 - [Kingmaker Dual Language Subtitles](https://www.nexusmods.com/pathfinderwrathoftherighteous/mods/1003) 页面未确认满足本作仅配音对白的要求，未使用其文件。全局语言覆盖不能保证同一键在其他界面保持原样。本机已安装 UMM 和 Harmony 2.3.6，采用独立模组。
 
-## 2.7.0x 最终筛选
+## 1.0.0 的筛选与显示
+
+扫描 BlueprintCue 与 BlueprintAnswer 的直接文本键，并检查已识别的模板。按通过检查的语言版本键序生成资格与配音两个位图，避免在插件内携带台词和语音事件名称。运行时核验程序集、版本、中文、英文和语音映射文件，配对一次，仅读取当前展示需要的键。
+
+DialogAnswerView.SetAnswer 先执行游戏原逻辑。后置处理只改动 AnswerText 内的对应正文，保留编号、颜色、技能检定和确认事件。正文、选项、队友闲聊、气泡和过场各有独立的显示条件。在 UMM 设置面板关闭后，对当前可见行按配置重新排版，保留原文以供关闭时恢复。
+
+## 0.1.0 历史筛选
 
 | 条件 | 数量 |
 | --- | ---: |

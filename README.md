@@ -1,42 +1,50 @@
-# WrathLingua
+# WrathLingua · 正义之怒中英双语对白
 
-为《开拓者：正义之怒》中文界面的有配音剧情对白追加官方英文，中文在上，英文在下。无配音对白、玩家选项、菜单和战斗文字保持原样。范围以 2026-12-18 的用户要求为准。
+在《开拓者：正义之怒》的简体中文界面中阅读游戏自带的英文原文。默认给有配音的剧情对白加上英文，也可以开启全部对白和玩家选项。提供英文优先、重播和离线查词，无需翻译服务。
 
-## 使用
+**[下载 v1.0.0 安装包](https://github.com/chen-yy2008/wrath-lingua/releases/download/v1.0.0/WrathLingua-v1.0.0.zip)** · [发行说明](https://github.com/chen-yy2008/wrath-lingua/releases/tag/v1.0.0) · [English](docs/English.md) · [提交问题](https://github.com/chen-yy2008/wrath-lingua/issues)
 
-本机已安装 v0.2.0。进入游戏后选择简体中文，在 Unity Mod Manager（默认 Ctrl + F10）中确认 WrathLingua 已启用。默认在中文下方追加字号为原文 88% 的英文。学习模式、重播、悬停释义可在 UMM 的模组设置中调整。
+## 安装
 
-| 操作 | 功能 |
+适用于 **Windows Steam 2.7.0x**，实测 Steam Build 20212986、Unity Mod Manager 0.34.0、键盘鼠标。仅在简体中文游戏界面下生效。其他平台、游戏版本和手柄界面未验证。程序会核对游戏程序集、版本文件及三份语言资源的指纹，不匹配时停止加载。
+
+1. 关闭游戏。先安装并为本游戏配置 [Unity Mod Manager](https://www.nexusmods.com/site/mods/21)（UMM）。
+2. 下载上方的 **WrathLingua-v1.0.0.zip**。GitHub 自动生成的 Source code 压缩包供开发者使用。
+3. 将 ZIP 内的 WrathLingua 文件夹解压到游戏根目录的 Mods 下，确认路径是 `Mods/WrathLingua/Info.json`，没有多套一层目录。
+4. 启动游戏，选择简体中文。按 **Ctrl + F10** 打开 UMM，在 WrathLingua 旁点击滑杆图标进入设置。选择所需功能，点“保存设置”并关闭面板。
+
+玩家无需 Python、编译器或联网。模组从本地语言资源在内存里配对，保留原版文件。升级旧版前将原 WrathLingua 文件夹移出 Mods，再解压新包。旧的 Voices.json 不再需要。
+
+## 选择阅读方式
+
+| 想要的效果 | 面板设置 |
 | --- | --- |
-| Ctrl + F6 | 切换默认双语和英文优先模式，自动记住选择 |
-| 按住左或右 Alt | 英文优先模式中临时显示双语，松开回到英文 |
-| F7 | 重播当前剧情对话框中有配音的一句，不推进剧情。自动消失的气泡和过场不接管播放 |
-| 鼠标停在英文单词上约 0.25 秒 | 显示本地词典释义及可用的音标，移开即隐藏 |
+| 只读配音剧情的英文 | 选“仅有配音”，这是默认设置 |
+| 连无配音的剧情一起看 | 选“全部对白” |
+| 也看到每个回答的英文 | 勾选“玩家选项”，此项独立于剧情范围 |
+| 只给部分场景加英文 | 正文选“原文”，单独勾选队友闲聊、头顶气泡或过场字幕 |
+| 先看英文，再用中文对照 | 开启“英文优先”，按住 Alt 显示双语，松开恢复英文 |
+| 两种语言都显示，英文排在上面 | 关闭“英文优先”，选择“英文在上” |
 
-本机 2.7.0x 的索引包含 7766 个键，其中剧情对白 6154 个，其他语音映射 1612 个，后者含 1258 个队友闲聊键。支持使用游戏本地化接口的有声气泡及过场字幕。直接嵌入视频的字幕、无法关联语音的文本、对话历史、战斗日志不在范围内。索引数量不代表实际触发次数。
+中文字号可设为 80%–120%，英文字号为 70%–120%。长段落及选项可以在对话框内滚动查看。默认字号为中文 100%、英文 88%。右上角可切换中英文设置面板。
 
-实测 2560×1440 下，长对白和多个选项可能超出一屏。把鼠标移到对话框内，向下滚动即可阅读末行和其余选项。查词使用 [ECDICT](https://github.com/skywind3000/ECDICT) 的本地子集，按拼写匹配，未收录的专有名词可能没有提示，释义未按剧情消歧。游戏内无需联网。详见 [测试报告](docs/test-report.md)。
+| 快捷操作 | 功能 |
+| --- | --- |
+| Ctrl + F6 | 切换并保存英文优先模式 |
+| 左或右 Alt | 英文优先模式下临时查看中文 |
+| F7 | 重播当前有配音的剧情对白，不推进选项。不接管自动播放的气泡和过场 |
+| 悬停英文单词约 0.25 秒 | 查看本地英汉释义和可用的音标。移开鼠标隐藏 |
 
-本机曾在退出游戏时发生访问冲突，安装前也有同类记录，原因尚未确定。测试结束后已确认原存档未变。
+## 兼容性与问题排查
 
-## 安装和停用
+- 本版为 36,802 个剧情键和 17,470 个玩家选项键准备了中英配对。“全部对白”仅覆盖游戏提供有效双语文本且能安全解析的条目。无对应译文、部分共享键、未知格式及被其他模组替换的原文可能保留中文。
+- 只处理游戏本地化接口提供的有声气泡和过场字幕。视频内嵌字幕、历史记录、战斗日志、物品说明和菜单不在范围内。
+- 若未生效，检查 UMM 中 WrathLingua 是否启用、游戏语言是否为简体中文，以及 `Wrath_Data/Managed/UnityModManager/Log.txt` 中的 WrathLingua 记录。出现 Disabled 时请核对版本与语言包。报告问题时附版本、模组组合、触发步骤和脱敏日志片段，请勿上传存档或完整资源。
+- 已在 2560×1440 与 PerformanceImprove、WotRUpscaler 同开抽测。测试机曾在安装前后出现退出异常，1.0 测试退出码为 0，日志仍有相机停用异常。详见[测试报告](docs/test-report.md)。
+- 临时禁用可在 UMM 关闭模组。卸载时先退出游戏，再将 `Mods/WrathLingua` 移出 Mods。无需还原原版语言文件。
 
-- 已安装的机器无需重复复制。手动安装时先退出游戏，将本机生成的 build/WrathLingua 文件夹复制到游戏的 Mods 下。目录内应直接包含 Info.json、WrathLingua.dll、Voices.json、Words.json、ECDICT-LICENSE.txt。也可以将 build/WrathLingua-local.zip 解压到 Mods。
-- 临时停用可在 UMM 关闭 WrathLingua。彻底卸载时退出游戏，把 Mods/WrathLingua 整个文件夹移出 Mods。无需修改语言包、存档或其他模组。
-- 游戏更新或文件校验失败时，本模组会拒绝加载。若未见英文，先查看 Wrath_Data/Managed/UnityModManager/Log.txt 内 WrathLingua 记录。Ready 表示索引已加载，Disabled 表示校验或初始化失败。不要绕过版本校验。
+## 构建与来源
 
-## 从源代码构建
+[开发者构建说明](docs/build.md) · [技术调查](docs/discovery.md) · [版本记录](CHANGELOG.md)
 
-当前针对 Windows Steam 2.7.0x、UMM 0.34.0、Harmony 2.3.6。需要 Python 3.9+、系统 .NET Framework 4.x 编译器，以及本机完整的游戏资源。无需 Visual Studio。构建只向项目目录写入文件。
-
-本机已备齐数据，双击 build.cmd 即可离线构建。新检出的项目首次构建前需运行第一行下载固定版本的词典和许可，脚本核对 SHA-256。最后一行的游戏目录参数可省略。
-
-```powershell
-py -3 tools/fetch_dictionary.py
-py -3 -m unittest discover -s tests -v
-py -3 tools/build.py "<游戏根目录>"
-```
-
-build/report.json 记录筛选统计，build/checksums.json 记录校验值。生成的 Voices.json 和本地压缩包含游戏英文文本，仅供本机使用，请勿上传。新版本须先复核游戏程序集、语音资源与 UI 调用链。
-
-参见 [技术调查](docs/discovery.md)、[工作记录](WORKLOG.md) 和 [版本变更](CHANGELOG.md)。
+本项目是非官方模组。安装包不含游戏对白、音频、原版程序集或存档。英汉释义来自 [ECDICT](https://github.com/skywind3000/ECDICT)，安装包内附原始 MIT 许可。词义按拼写匹配，无法保证符合当前语境。

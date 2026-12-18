@@ -100,7 +100,7 @@ class Smoke
         string cn = "你好", shown = "NPC: " + cn;
         LocalizationManager.CurrentPack.Value = cn;
         LocalizationManager.SoundPack.Value = "v";
-        var row = new[] { "v", WrathLingua.Dialogue.Hash(System.Text.Encoding.UTF8.GetBytes(cn)), "Hi {name}" };
+        var row = new[] { "v", cn, "Hi {name}" };
         dict.Clear();
         dict.Add("key", row);
         text.Key = "key";
@@ -130,7 +130,7 @@ class Smoke
         row[2] = "{unsupported}";
         Require(vm.CueText == shown, "invalid template");
         try {
-            WrathLingua.Dialogue.CheckFile(Path.Combine(folder, "Voices.json"), "invalid");
+            WrathLingua.Dialogue.CheckFile(Path.Combine(folder, "Words.json"), "invalid");
             throw new Exception("Incorrect hash accepted");
         } catch (InvalidDataException) { }
         Console.WriteLine("Harmony smoke tests passed.");

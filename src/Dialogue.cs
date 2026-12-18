@@ -28,7 +28,7 @@ namespace WrathLingua
             if (row == null || row.Length != 3 || row[0] != sound ||
                 String.IsNullOrWhiteSpace(shown) || String.IsNullOrWhiteSpace(original) ||
                 !shown.Contains(original) || String.IsNullOrWhiteSpace(chinese) ||
-                Hash(Encoding.UTF8.GetBytes(chinese)) != row[1])
+                chinese != row[1])
                 return shown;
 
             string english = row[2];

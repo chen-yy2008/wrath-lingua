@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Kingmaker;
 using Kingmaker.UI;
+using Kingmaker.DialogSystem.Blueprints;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Localization;
@@ -27,10 +28,19 @@ namespace WrathLingua
         public bool EnglishFirst = false;
         public bool Hover = true;
         public bool Replay = true;
+        public int Scope = 1;
+        public bool Answers = false;
+        public bool Banter = true;
+        public bool Bubbles = true;
+        public bool Subtitles = true;
+        public bool Reverse = false;
+        public bool EnglishUI = false;
+        public int ChineseSize = 100;
+        public int EnglishSize = 88;
         public override void Save(UnityModManager.ModEntry entry) { Save(this, entry); }
     }
 
-    internal static class Study
+    internal static partial class Study
     {
         static Preferences prefs;
         static UnityModManager.ModEntry entry;
@@ -50,19 +60,41 @@ namespace WrathLingua
         internal sealed class Line
         {
             public TMP_Text Label;
-            public string Key, Original, Both, EnglishOnly, Current;
+            public string Key, Original, Body, Current;
             public int Start;
-            public bool IsDialog;
+            public bool IsDialog, Voiced, IsAnswer, IsBanter, IsSubtitle;
             public string English;
+            public int Stamp = -1;
+            public string Format(bool enabled)
+            {
+                bool show = IsDialog ? prefs.Scope == 2 || (prefs.Scope == 1 && Voiced) :
+                    IsAnswer ? prefs.Answers : IsBanter ? prefs.Banter : IsSubtitle ? prefs.Subtitles : prefs.Bubbles;
+                bool reveal = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+                bool solo = prefs.EnglishFirst && !reveal;
+                int mode = !enabled || !show ? 0 : solo ? 1 : prefs.Reverse ? 2 : 3;
+                int stamp = mode*1000000 + prefs.EnglishSize*1000 + prefs.ChineseSize;
+                if (stamp == Stamp) return Current;
+                Stamp = stamp;
+                string output = Original;
+                if (mode != 0) {
+                    string cn = Sized(Body, prefs.ChineseSize);
+                    string en = Sized(English, prefs.EnglishSize);
+                    string body = mode==1 ? en : mode==2 ? en+"\n"+cn : cn+"\n"+en;
+                    int index = Original.LastIndexOf(Body, StringComparison.Ordinal);
+                    if (index >= 0) output = Original.Remove(index, Body.Length).Insert(index, body);
+                }
+                Start = mode == 0 ? -1 : output.LastIndexOf(English,StringComparison.Ordinal);
+                return Current = output;
+            }
+            static string Sized(string text, int size)
+            {
+                return size==100 ? text : "<size="+size+"%>"+text+"</size>";
+            }
             public void Render(bool enabled)
             {
                 if (!Label || Label.text != Current) return;
-                bool reveal = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
-                string output = !enabled ? Original :
-                    prefs.EnglishFirst && !reveal ? EnglishOnly : Both;
-                if (output == Current && Start >= 0) return;
-                if (output != Current) Label.text = Current = output;
-                Start = output.LastIndexOf(English, StringComparison.Ordinal);
+                string output = Format(enabled);
+                if (output != Label.text) Label.text = output;
             }
         }
 
@@ -71,15 +103,15 @@ namespace WrathLingua
             const string marker = "\n<size=88%>";
             string english = full.Substring(shown.Length + marker.Length,
                 full.Length - shown.Length - marker.Length - "</size>".Length);
-            int i = shown.LastIndexOf(body, StringComparison.Ordinal);
-            string single = i < 0 ? english : shown.Remove(i, body.Length).Insert(i, english);
-            return new Line { Key=key, Original=shown, Both=full, EnglishOnly=single, English=english };
+            return new Line { Key=key, Original=shown, Body=body, English=english };
         }
 
-        internal static void Remember(string key, string shown, string body, string full)
+        internal static string Remember(string key, string shown, string body, string full, bool voiced)
         {
             recent = Create(key, shown, body, full);
             recent.IsDialog = true;
+            recent.Voiced = voiced;
+            return recent.Format(true);
         }
 
         static void Hook(Harmony h, Type type, string method, string callback)
@@ -93,6 +125,7 @@ namespace WrathLingua
         {
             entry = mod;
             prefs = UnityModManager.ModSettings.Load<Preferences>(mod);
+            Normalize();
             try { Lookup.Load(Path.Combine(mod.Path, "Words.json")); }
             catch (Exception e) { mod.Logger.Error("Lookup unavailable: " + e.GetType().Name); }
             Hook(h, typeof(LocalizedString), "PlayVoiceOver", "Spoken");
@@ -107,6 +140,8 @@ namespace WrathLingua
             }
             Hook(h, typeof(DialogCueView), "BindViewImplementation", "Bound");
             Hook(h, typeof(DialogCueView), "DestroyViewImplementation", "Unbound");
+            Hook(h, typeof(DialogAnswerView), "SetAnswer", "Answer");
+            Hook(h, typeof(DialogAnswerView), "DestroyViewImplementation", "AnswerEnd");
             Hook(h, typeof(DialogVM), "HandleOnCueShow", "Shown");
             Hook(h, typeof(DialogVM), "DisposeCue", "Disposed");
             Hook(h, typeof(OvertipViewPartBark), "SetBarkData", "Bubble");
@@ -122,11 +157,25 @@ namespace WrathLingua
             };
         }
 
-        static void Settings(UnityModManager.ModEntry mod)
+        static void AnswerEnd(TextMeshProUGUI ___AnswerText) { Forget(___AnswerText); }
+
+        static void Answer(BlueprintAnswer __0, TextMeshProUGUI ___AnswerText)
         {
-            prefs.EnglishFirst = GUILayout.Toggle(prefs.EnglishFirst, "English first (Ctrl+F6)   /   Hold Alt for Chinese");
-            prefs.Replay = GUILayout.Toggle(prefs.Replay, "F7   Replay current dialogue voice");
-            prefs.Hover = GUILayout.Toggle(prefs.Hover, "Hover over English for Chinese definitions");
+            try {
+                Forget(___AnswerText);
+                if (__0 == null || __0.Text == null || __0.Text.Shared != null ||
+                    LocalizationManager.CurrentLocale != Locale.zhCN) return;
+                var key=__0.Text.Key;
+                var row=Main.Find(key);
+                if(row==null || !___AnswerText) return;
+                string body=__0.DisplayText, shown=___AnswerText.text;
+                string both=Dialogue.Append(shown,body,row,row[0],
+                    LocalizationManager.CurrentPack.GetText(key,false),TextTemplateEngine.Process);
+                if (both==shown) return;
+                var line=Create(key,shown,body,both);
+                line.IsAnswer=true;
+                Track(___AnswerText,line);
+            } catch (Exception e) { Warn(e); }
         }
 
         static void Warn(Exception e)
@@ -168,7 +217,7 @@ namespace WrathLingua
         {
             line.Label = label;
             line.Current = label.text;
-            line.Start = -1;
+            line.Stamp = -1;
             line.Render(entry.Active);
             visible.Add(line);
         }
@@ -178,7 +227,7 @@ namespace WrathLingua
             try {
                 var label = __instance.Text;
                 Forget(label);
-                if (recent != null && label && label.text == recent.Both)
+                if (recent != null && label && label.text == recent.Current)
                     Track(label, recent);
                 recent = null;
             } catch (Exception e) { Warn(e); }
@@ -188,18 +237,18 @@ namespace WrathLingua
 
         static void Bubble(EntityOvertipVM.BarkData __0, TextMeshProUGUI ___Text)
         {
-            try { BindVoice(___Text, __0 == null ? null : __0.VoiceOverStatus); }
+            try { BindVoice(___Text, __0 == null ? null : __0.VoiceOverStatus, false); }
             catch (Exception e) { Warn(e); }
         }
         static void BubbleEnd(TextMeshProUGUI ___Text) { Forget(___Text); }
         static void Subtitle(BarkVM __0, TextMeshProUGUI ___m_SubtitleText)
         {
             try { BindVoice(___m_SubtitleText, __0 == null ? null :
-                            (VoiceOverStatus)subtitleVoice.GetValue(__0)); }
+                            (VoiceOverStatus)subtitleVoice.GetValue(__0),true); }
             catch (Exception e) { Warn(e); }
         }
 
-        static void BindVoice(TMP_Text label, VoiceOverStatus status)
+        static void BindVoice(TMP_Text label, VoiceOverStatus status, bool subtitle)
         {
             Forget(label);
             LocalizedString text;
@@ -209,18 +258,21 @@ namespace WrathLingua
             if (text.Shared != null) text = text.Shared.String;
             var key = text.Key;
             var row = Main.Find(key);
-            if (row == null) return;
+            if (row == null || row[0] == null) return;
             string original = label.text;
             string body = text;
             string full = Dialogue.Append(original, body, row, LocalizationManager.SoundPack.GetText(key,false),
                 LocalizationManager.CurrentPack.GetText(key,false), TextTemplateEngine.Process);
             if (original == full) return;
-            Track(label, Create(key,original,body,full));
+            var line=Create(key,original,body,full);
+            line.IsBanter=row[0].StartsWith("Banter_",StringComparison.Ordinal);
+            line.IsSubtitle=subtitle;
+            Track(label,line);
         }
 
         static void Replay(Line line)
         {
-            if (dialog == null || !line.IsDialog || !line.Label.isActiveAndEnabled) return;
+            if (dialog == null || !line.IsDialog || !line.Voiced || !line.Label.isActiveAndEnabled) return;
             var cue = Game.Instance.DialogController.CurrentCue;
             if (cue == null || cue.Text.Key != line.Key || Main.Find(line.Key) == null) return;
             // Use the same handle the game stops on the next line. No extra audio source.

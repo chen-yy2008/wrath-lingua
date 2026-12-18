@@ -64,21 +64,25 @@ def voice_events(xml_path, ids):
     return names
 
 
-def cue_keys(archive):
+def cue_keys(archive, answers=None):
     with zipfile.ZipFile(archive) as z:
         for item in z.infolist():
             if not item.filename.endswith(".jbp"):
                 continue
             raw = z.read(item)
-            if b', BlueprintCue"' not in raw:
+            if b', BlueprintCue"' not in raw and b', BlueprintAnswer"' not in raw:
                 continue
             data = json.loads(raw)["Data"]
-            if data["$type"].split(", ")[-1] != "BlueprintCue":
+            kind = data["$type"].split(", ")[-1]
+            if kind not in ("BlueprintCue", "BlueprintAnswer"):
                 continue
             text = data.get("Text") or {}
             key = text.get("m_Key")
             if key and not text.get("Shared"):
-                yield key
+                if kind == "BlueprintCue":
+                    yield key
+                elif answers is not None:
+                    answers.add(key)
 
 
 def valid_format(text):
@@ -98,7 +102,9 @@ def valid_format(text):
         elif tag.startswith("/") and len(fields) == 1:
             if not stack or tag[1:] != stack.pop():
                 return False
-        elif part in ("{name}", "{Name}", "{race}"):
+        elif part in ("{name}", "{Name}", "{race}", "{br}", "{respec_cost}", "{custom_companion_cost}"):
+            continue
+        elif tag == "flag" and len(fields) == 2 and fields[1]:
             continue
         elif tag == "mf" and len(fields) == 3:
             # The game uses empty alternatives for optional suffixes.
@@ -148,7 +154,8 @@ def generate(game, out):
     packages = list(audio.rglob("*VO*.pck")) + list(audio.rglob("*Narrative.pck"))
     ids = {i for p in packages for i in media_ids(p)}
     events = voice_events(audio / "SoundbanksInfo.xml", ids)
-    keys = set(cue_keys(game / "blueprints.zip"))
+    answers = set()
+    keys = set(cue_keys(game / "blueprints.zip", answers))
     rows, counts = select(keys | sound.keys(), zh, en, sound, events)
     missing = collections.Counter()
     for k in keys & sound.keys() - rows.keys():
@@ -162,15 +169,32 @@ def generate(game, out):
                 banter_rows=sum(r[0].startswith("Banter_") for r in rows.values()),
                 skipped_dialog=dict(missing), results=counts)
     out.mkdir(parents=True, exist_ok=True)
-    cache = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    (out / "Voices.json").write_bytes(cache)
+    # Sorted masks describe eligible positions in the fingerprinted installation.
+    # No keys, audio names, language files or dialogue text go into the mod.
+    import base64
+    supported = set(rows)
+    for key in (keys | answers) - supported:
+        cn, gb = zh.get(key), en.get(key)
+        if (isinstance(cn, str) and isinstance(gb, str) and cn.strip() and gb.strip()
+                and cn.strip() != gb.strip() and valid_format(cn) and valid_format(gb)):
+            supported.add(key)
+    order = sorted(zh)
+    def mask(group):
+        bits = bytearray((len(order)+7)//8)
+        for i, key in enumerate(order):
+            if key in group:
+                bits[i//8] |= 1 << (i%8)
+        return base64.b64encode(bits).decode("ascii")
+    info.update(all_dialog=len(keys & supported), answers=len(answers),
+                supported_answers=len(answers & supported), indexed=len(supported))
     (out / "report.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
-    hashes = dict(Game=GAME_SHA, Version=VERSION_SHA, Voices=digest(cache),
+    hashes = dict(Game=GAME_SHA, Version=VERSION_SHA, Eligible=mask(supported), Voiced=mask(rows),
                   Chinese=digest(raw[0]), English=digest(raw[1]), Sound=digest(raw[2]))
     constants = "".join('internal const string %s = "%s";\n' % item for item in hashes.items())
     (out / "Build.cs").write_text("namespace WrathLingua { internal static class Build {\n"
                                   + constants + "} }\n", encoding="ascii")
     print(json.dumps(info, indent=2))
+    return {key: (None, None, en[key]) for key in supported}
 
 
 if __name__ == "__main__":

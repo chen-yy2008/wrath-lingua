@@ -12,7 +12,7 @@ import lexicon
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build"
-FILES = ("Info.json", "WrathLingua.dll", "Voices.json", "Words.json", "ECDICT-LICENSE.txt")
+FILES = ("Info.json", "WrathLingua.dll", "Words.json", "ECDICT-LICENSE.txt")
 
 
 def installed_game():
@@ -45,11 +45,11 @@ def fingerprints(game):
 def build(game):
     before = fingerprints(game)
     run(sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v")
-    catalog.generate(game, OUT)
-    lexicon.make(OUT)
+    rows = catalog.generate(game, OUT)
+    lexicon.make(OUT, rows)
     managed = game / "Wrath_Data/Managed"
     csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-    sources = [ROOT / p for p in ("src/Dialogue.cs", "src/Main.cs", "build/Build.cs")]
+    sources = [ROOT / p for p in ("src/Dialogue.cs", "src/Main.cs", "src/Index.cs", "build/Build.cs")]
     common = [csc, "/nologo", "/optimize+", "/codepage:65001", "/reference:" + str(managed / "0Harmony.dll"),
               "/reference:" + str(managed / "Newtonsoft.Json.dll")]
     refs = ["Assembly-CSharp", "Assembly-CSharp-firstpass", "UnityEngine", "UnityEngine.CoreModule",
@@ -59,15 +59,15 @@ def build(game):
             "UnityModManager/UnityModManager", "netstandard", "Owlcat.Runtime.Validation"]
     run(*common, "/target:library", "/out:" + str(OUT / "WrathLingua.dll"),
         *["/reference:" + str(managed / (name + ".dll")) for name in refs], *sources,
-        ROOT / "src/Study.cs", ROOT / "src/Lookup.cs")
+        ROOT / "src/Study.cs", ROOT / "src/Lookup.cs", ROOT / "src/Settings.cs")
     run(*common, "/define:SMOKE", "/target:exe", "/out:" + str(OUT / "Smoke.exe"), *sources, ROOT / "tests/Smoke.cs")
     run(OUT / "Smoke.exe", managed, OUT)
     if fingerprints(game) != before:
         raise RuntimeError("Source files changed during the build")
-    package = OUT / "WrathLingua"
-    package.mkdir(exist_ok=True)
+    package = OUT / "release" / "WrathLingua"
+    package.mkdir(parents=True, exist_ok=True)
     hashes = {}
-    with zipfile.ZipFile(OUT / "WrathLingua-local.zip", "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(OUT / "release" / "WrathLingua-v1.0.0.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for filename in FILES:
             source = (ROOT / "src" if filename == "Info.json" else OUT) / filename
             shutil.copyfile(source, package / filename)
@@ -75,7 +75,7 @@ def build(game):
             z.write(package / filename, "WrathLingua/" + filename)
     (OUT / "checksums.json").write_text(json.dumps({"game": before, "package": hashes}, indent=2),
                                         encoding="ascii")
-    print("Source checksums unchanged. Local package verified. Do not publish this cache.")
+    print("Source checksums unchanged. Release candidate in build/release.")
 
 
 if __name__ == "__main__":
